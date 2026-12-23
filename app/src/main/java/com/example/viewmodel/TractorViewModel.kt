@@ -3,15 +3,21 @@ package com.example.viewmodel
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.model.OwnerSettings
 import com.example.model.TimerState
 import com.example.model.TractorEntry
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,6 +56,123 @@ class TractorViewModel(application: Application) : AndroidViewModel(application)
     private val _kisanSearch = MutableStateFlow("")
     val kisanSearch: StateFlow<String> = _kisanSearch.asStateFlow()
 
+    private val _currentUserLabel = MutableStateFlow<String?>(null)
+    val currentUserLabel: StateFlow<String?> = _currentUserLabel.asStateFlow()
+
+    private val auth = try { FirebaseAuth.getInstance() } catch (e: Exception) { null }
+    private val db = try { FirebaseFirestore.getInstance() } catch (e: Exception) { null }
+    private val appId = "eb40abb8-3bdb-4c47-9a2c-34134d86f461"
+
+    init {
+        checkAuthStatus()
+    }
+
+    private fun checkAuthStatus() {
+        auth?.addAuthStateListener { firebaseAuth ->
+            val user = firebaseAuth.currentUser
+            if (user != null && !user.isAnonymous) {
+                val email = user.email ?: ""
+                val label = if (email.endsWith("@tractorbook.app")) {
+                    "📱 " + email.replace("@tractorbook.app", "").replace("p", "")
+                } else {
+                    email
+                }
+                _currentUserLabel.value = label
+                pullCloudData(user.uid)
+            } else {
+                _currentUserLabel.value = null
+            }
+        }
+    }
+
+    private fun pullCloudData(uid: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (db == null) return@launch
+                val ref = db.collection("artifacts").document(appId).collection("users").document(uid).collection("tractor_book_data").document("main")
+                val snap = ref.get().await()
+                if (snap.exists()) {
+                    val data = snap.data
+                    if (data != null) {
+                        @Suppress("UNCHECKED_CAST")
+                        val entriesMap = data["entries"] as? List<Map<String, Any>>
+                        val settingsMap = data["settings"] as? Map<String, Any>
+
+                        if (entriesMap != null) {
+                            val json = moshi.adapter(List::class.java).toJson(entriesMap)
+                            val parsedEntries = entriesAdapter.fromJson(json)
+                            if (parsedEntries != null) {
+                                _entries.value = parsedEntries
+                                prefs.edit().putString("entries", json).apply()
+                            }
+                        }
+                        if (settingsMap != null) {
+                            val json = moshi.adapter(Map::class.java).toJson(settingsMap)
+                            val parsedSettings = settingsAdapter.fromJson(json)
+                            if (parsedSettings != null) {
+                                _ownerSettings.value = parsedSettings
+                                prefs.edit().putString("settings", json).apply()
+                            }
+                        }
+                    }
+                } else {
+                    pushCloudData(false)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun pushCloudData(showFeedback: Boolean = false) {
+        val user = auth?.currentUser
+        if (user == null || user.isAnonymous || db == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val ref = db.collection("artifacts").document(appId).collection("users").document(user.uid).collection("tractor_book_data").document("main")
+                val payload = mapOf(
+                    "entries" to _entries.value,
+                    "settings" to _ownerSettings.value,
+                    "updatedAt" to System.currentTimeMillis()
+                )
+                ref.set(payload).await()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun loginPhonePin(phone: String, pin: String, onResult: (Boolean, String) -> Unit) {
+        if (auth == null) {
+            onResult(false, "Firebase Auth available nahi hai")
+            return
+        }
+        val email = "p${phone}@tractorbook.app"
+        val pass = "tbpin_${pin}"
+        auth.signInWithEmailAndPassword(email, pass)
+            .addOnSuccessListener {
+                onResult(true, "Login safal raha!")
+            }
+            .addOnFailureListener {
+                auth.createUserWithEmailAndPassword(email, pass)
+                    .addOnSuccessListener {
+                        onResult(true, "Naya account ban gaya aur sync shuru!")
+                    }
+                    .addOnFailureListener { err ->
+                        onResult(false, err.localizedMessage ?: "Login error")
+                    }
+            }
+    }
+
+    fun logout() {
+        try {
+            auth?.signOut()
+            _currentUserLabel.value = null
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     fun switchTab(tab: String) {
         _currentTab.value = tab
     }
@@ -74,6 +197,7 @@ class TractorViewModel(application: Application) : AndroidViewModel(application)
         _ownerSettings.value = settings
         try {
             prefs.edit().putString("settings", settingsAdapter.toJson(settings)).apply()
+            pushCloudData(true)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -238,7 +362,9 @@ class TractorViewModel(application: Application) : AndroidViewModel(application)
     private fun updateEntries(list: List<TractorEntry>) {
         _entries.value = list
         try {
-            prefs.edit().putString("entries", entriesAdapter.toJson(list)).apply()
+            val json = entriesAdapter.toJson(list)
+            prefs.edit().putString("entries", json).apply()
+            pushCloudData(true)
         } catch (e: Exception) {
             e.printStackTrace()
         }

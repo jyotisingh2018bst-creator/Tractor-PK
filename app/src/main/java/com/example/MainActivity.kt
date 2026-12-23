@@ -81,8 +81,8 @@ fun MainAppScreen(viewModel: TractorViewModel, onShareWhatsApp: (String) -> Unit
     val kisanFilter by viewModel.kisanFilter.collectAsState()
     val hisabSearch by viewModel.hisabSearch.collectAsState()
     val kisanSearch by viewModel.kisanSearch.collectAsState()
+    val currentUserLabel by viewModel.currentUserLabel.collectAsState()
 
-    // Dialog states
     var showEntryModal by remember { mutableStateOf(false) }
     var editingEntryId by remember { mutableStateOf<String?>(null) }
     var prefillWorkType by remember { mutableStateOf<String?>(null) }
@@ -126,8 +126,18 @@ fun MainAppScreen(viewModel: TractorViewModel, onShareWhatsApp: (String) -> Unit
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(HarvestGold))
-                            Text("Guest", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (currentUserLabel != null) Color(0xFF34D399) else HarvestGold)
+                            )
+                            Text(
+                                text = if (currentUserLabel != null) "Synced" else "Guest",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                         }
                     }
                 },
@@ -265,7 +275,6 @@ fun MainAppScreen(viewModel: TractorViewModel, onShareWhatsApp: (String) -> Unit
         }
     }
 
-    // Modals & Dialogs
     if (showEntryModal) {
         val existing = entries.find { it.id == editingEntryId }
         val customerNames = entries.map { it.customerName }.distinct()
@@ -341,9 +350,13 @@ fun MainAppScreen(viewModel: TractorViewModel, onShareWhatsApp: (String) -> Unit
 
     if (showAuthModal) {
         AuthDialog(
+            currentUserLabel = currentUserLabel,
             onDismiss = { showAuthModal = false },
-            onPhonePinLogin = { phone, pin ->
-                showAuthModal = false
+            onPhonePinLogin = { phone, pin, onComplete ->
+                viewModel.loginPhonePin(phone, pin, onComplete)
+            },
+            onLogout = {
+                viewModel.logout()
             }
         )
     }
