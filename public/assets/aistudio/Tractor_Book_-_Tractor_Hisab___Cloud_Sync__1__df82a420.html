@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tractor Book - Tractor Hisab & Cloud Sync</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            forest: {
+              50: '#E8F5E9',
+              100: '#C8E6C9',
+              600: '#2E7D32',
+              700: '#1B5E20',
+              800: '#144918',
+              900: '#0D3311'
+            },
+            harvest: {
+              400: '#FFCA28',
+              500: '#FBC02D',
+              600: '#F9A825'
+            },
+            charcoal: '#1E293B'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- QRCode.js CDN for real scannable UPI QR Codes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <!-- jsPDF & AutoTable CDN for Branded PDF Statements -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F1F5F9; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #qrCanvasBox img, #qrCanvasBox canvas, #modalQrBox img, #modalQrBox canvas {
+      margin: 0 auto;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-charcoal min-h-screen flex justify-center">
+
+  <!-- Main Mobile-First App Container -->
+  <div class="w-full max-w-lg bg-[#F8FAFC] min-h-screen flex flex-col relative shadow-xl">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="sticky top-0 z-30 bg-forest-700 text-white px-4 py-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-harvest-500 text-charcoal flex items-center justify-center text-xl shadow-sm shrink-0">
+            🚜
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-tight flex items-center gap-1.5">
+              <span>TRACTOR BOOK</span>
+            </h1>
+            <p id="headerOwnerName" class="text-[11px] text-forest-100 truncate">Mera Tractor Service</p>
+          </div>
+        </div>
+
+        <!-- Clickable Login / Sync Status Badge -->
+        <button id="syncBadgeBtn" onclick="openAuthModal()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-1.5 rounded-full text-xs font-bold border border-white/20 shrink-0">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-harvest-400"></span>
+          <span id="syncBadgeText">Guest</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <main class="flex-1 p-4 pb-24 space-y-4">
+
+      <!-- ==================== TAB 1: HOME (DASHBOARD & LIVE TIMER) ==================== -->
+      <section id="tab-home" class="space-y-4">
+        <!-- Summary Cards Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <p class="text-[11px] font-semibold text-slate-500">Total Kamai (Bill)</p>
+            <p id="statTotalKamai" class="text-xl font-extrabold text-charcoal mt-0.5">₹0</p>
+          </div>
+          <div class="bg-red-50 rounded-2xl p-3.5 shadow-sm border border-red-200">
+            <p class="text-[11px] font-semibold text-red-600">Total Bakaya</p>
+            <p id="statTotalBakaya" class="text-xl font-extrabold text-red-700 mt-0.5">₹0</p>
+          </div>
+          <div class="bg-blue-50 rounded-2xl p-3.5 shadow-sm border border-blue-200">
+            <p class="text-[11px] font-semibold text-blue-700">📱 Online UPI Mila</p>
+            <p id="statOnlineMila" class="text-lg font-extrabold text-blue-800 mt-0.5">₹0</p>
+          </div>
+          <div class="bg-emerald-50 rounded-2xl p-3.5 shadow-sm border border-emerald-200">
+            <p class="text-[11px] font-semibold text-emerald-700">💵 Offline Cash Mila</p>
+            <p id="statOfflineMila" class="text-lg font-extrabold text-emerald-800 mt-0.5">₹0</p>
+          </div>
+          <div class="col-span-2 bg-forest-700 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-semibold text-forest-100">Total Time Chala</p>
+              <p id="statTotalTime" class="text-lg font-extrabold mt-0.5">0 Hr 0 Min</p>
+            </div>
+            <button onclick="openEntryModal()" class="bg-harvest-500 hover:bg-harvest-400 active:scale-95 transition text-charcoal font-extrabold text-xs px-4 py-2.5 rounded-xl shadow">
+              + Naya Hisab
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Work Timer Card -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">⏱️</span>
+              <div>
+                <h2 class="text-sm font-extrabold text-charcoal">Live Kaam Timer</h2>
+                <p class="text-[11px] text-slate-500">Khet me kaam shuru hote hi chalayein</p>
+              </div>
+            </div>
+            <span id="timerStatusPill" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-extrabold uppercase">Ruka Hua</span>
+          </div>
+
+          <!-- Work Type & Rate Selector -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Kaam ka Prakar</label>
+              <select id="timerWorkType" onchange="saveTimerMeta()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-forest-700">
+                <option value="Rotavator">Rotavator</option>
+                <option value="Cultivator">Cultivator</option>
+                <option value="Harrow">Harrow</option>
+                <option value="Trolley">Trolley</option>
+                <option value="Plough">Plough (Hal)</option>
+                <option value="Leveler">Leveler</option>
+                <option value="Thresher">Thresher</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Rate (₹ / Ghanta)</label>
+              <input id="timerRateInput" type="number" min="0" value="800" oninput="saveTimerMeta(); updateTimerDisplay();" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-forest-700" />
+            </div>
+          </div>
+
+          <!-- Digital Timer Display -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 text-center">
+            <div id="timerDisplay" class="text-4xl font-black tracking-wider font-mono text-harvest-400">00:00:00</div>
+            <p id="timerEstAmount" class="text-xs text-slate-300 mt-1 font-semibold">Anumanit Bill: ₹0</p>
+          </div>
+
+          <!-- Timer Buttons -->
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btnTimerToggle" onclick="toggleTimer()" class="bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white font-bold py-2.5 rounded-xl text-xs shadow">
+              ▶ Start
+            </button>
+            <button onclick="resetTimer()" class="bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-700 font-bold py-2.5 rounded-xl text-xs">
+              ↺ Reset
+            </button>
+            <button onclick="saveTimerToHisab()" class="bg-harvest-500 hover:bg-harvest-400 active:scale-95 transition text-charcoal font-extrabold py-2.5 rounded-xl text-xs shadow">
+              💾 Save Hisab
+            </button>
+          </div>
+        </div>
+
+        <!-- Recent Entries Preview -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-extrabold text-charcoal">Haal ke Hisab</h2>
+            <button onclick="switchTab('hisab')" class="text-xs font-bold text-forest-700 hover:underline">Sabhi Dekhein →</button>
+          </div>
+          <div id="homeRecentList" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: HISAB (ENTRIES LIST) ==================== -->
+      <section id="tab-hisab" class="hidden space-y-3.5">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input id="hisabSearchInput" type="text" oninput="renderHisabList()" placeholder="Kisan ka naam ya gaon khojein..." class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+          </div>
+          <button onclick="openEntryModal()" class="bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow shrink-0">
+            + Naya
+          </button>
+        </div>
+
+        <!-- Filter Chips -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-hfilter="all" onclick="setHisabFilter('all')" class="hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-forest-700 text-white">Sabhi</button>
+          <button data-hfilter="bakaya" onclick="setHisabFilter('bakaya')" class="hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Bakaya</button>
+          <button data-hfilter="paid" onclick="setHisabFilter('paid')" class="hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Poora Hua</button>
+          <button data-hfilter="online" onclick="setHisabFilter('online')" class="hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Online UPI</button>
+          <button data-hfilter="offline" onclick="setHisabFilter('offline')" class="hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Offline Cash</button>
+        </div>
+
+        <!-- Entries List -->
+        <div id="hisabEntriesList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 3: KISAN (FARMER LIST) ==================== -->
+      <section id="tab-kisan" class="hidden space-y-3.5">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input id="kisanSearchInput" type="text" oninput="renderKisanList()" placeholder="Kisan ka naam, gaon ya mobile..." class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">👨‍🌾</span>
+          </div>
+          <button onclick="openEntryModal()" class="bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow shrink-0">
+            + Naya
+          </button>
+        </div>
+
+        <!-- Kisan Filter Chips -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-kfilter="all" onclick="setKisanFilter('all')" class="kisan-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-forest-700 text-white">Sabhi Kisan</button>
+          <button data-kfilter="bakaya" onclick="setKisanFilter('bakaya')" class="kisan-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Bakaya Wale</button>
+          <button data-kfilter="clear" onclick="setKisanFilter('clear')" class="kisan-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200">Clear Khata</button>
+        </div>
+
+        <div id="kisanListContainer" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 4: QR PAY (PHONEPE & GPAY) ==================== -->
+      <section id="tab-qr" class="hidden space-y-4">
+        <!-- Saved UPI Banner -->
+        <div class="bg-forest-50 border border-forest-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-forest-700 uppercase">Saved UPI ID</p>
+            <p id="qrSavedUpiDisplay" class="text-sm font-extrabold text-charcoal truncate">Set nahi hai</p>
+          </div>
+          <button onclick="switchTab('settings')" class="bg-white border border-forest-300 text-forest-800 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">
+            ✏️ Edit UPI
+          </button>
+        </div>
+
+        <!-- Quick QR Generator Card -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-4">
+          <div class="text-center">
+            <h2 class="text-base font-extrabold text-charcoal">📱 PhonePe / Google Pay QR</h2>
+            <p class="text-xs text-slate-500">Customer kisi bhi UPI app se scan karke payment kar sakta hai</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Amount (₹)</label>
+              <input id="quickQrAmount" type="number" min="0" placeholder="Jaise: 500" oninput="renderQuickQr()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-forest-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Note (Optional)</label>
+              <input id="quickQrNote" type="text" placeholder="Tractor Hisab" oninput="renderQuickQr()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+            </div>
+          </div>
+
+          <!-- QR Code Display Box -->
+          <div class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center min-h-[240px]">
+            <div id="qrCanvasBox" class="bg-white p-3 rounded-2xl shadow-sm"></div>
+            <p id="qrStatusText" class="text-xs font-bold text-slate-600 mt-3 text-center"></p>
+            <div class="flex items-center gap-2 mt-2">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-[10px] font-extrabold">PhonePe</span>
+              <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-[10px] font-extrabold">Google Pay</span>
+              <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-[10px] font-extrabold">Paytm / BHIM</span>
+            </div>
+          </div>
+
+          <a id="quickUpiDeepLink" href="#" class="hidden w-full bg-forest-700 hover:bg-forest-800 text-white font-bold py-3 rounded-xl text-xs text-center block shadow">
+            🚀 UPI App Me Kholein
+          </a>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: SETTINGS & BACKUP ==================== -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <!-- Cloud Account Card -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-charcoal">☁️ Cloud Backup & Login</h2>
+              <p id="settingsAuthSubtitle" class="text-xs text-slate-500">Dusre phone me data lane ke liye login karein</p>
+            </div>
+            <button onclick="openAuthModal()" class="bg-forest-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow">
+              Login / Sync
+            </button>
+          </div>
+        </div>
+
+        <!-- Owner & UPI Settings Form -->
+        <form onsubmit="saveOwnerSettings(event)" class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+          <h2 class="text-sm font-extrabold text-charcoal">🚜 Tractor & UPI Settings</h2>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Owner / Tractor Service ka Naam</label>
+            <input id="settingOwnerName" type="text" required placeholder="Jaise: Verma Tractor Service" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Owner Mobile Number (PDF Bill ke liye)</label>
+            <input id="settingOwnerPhone" type="tel" placeholder="Jaise: 9876543210" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Aapka UPI ID (PhonePe / Google Pay)</label>
+            <input id="settingUpiId" type="text" placeholder="Jaise: 9876543210@ybl ya name@okaxis" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Default Rate (₹ / Ghanta)</label>
+            <input id="settingDefaultRate" type="number" min="0" value="800" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+
+          <button type="submit" class="w-full bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white font-bold py-3 rounded-xl text-sm shadow">
+            ✅ Settings Save Karein
+          </button>
+        </form>
+
+        <!-- Manual JSON Backup & Restore -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="text-sm font-extrabold text-charcoal">💾 Manual Backup & Data</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="downloadJsonBackup()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-3 rounded-xl text-xs">
+              ⬇ Backup Download
+            </button>
+            <label class="bg-slate-100 hover:bg-slate-200 text-charcoal font-bold py-2.5 px-3 rounded-xl text-xs text-center cursor-pointer">
+              ⬆ Restore File
+              <input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+            <button onclick="loadDemoData()" class="bg-harvest-500/20 text-charcoal font-bold py-2.5 px-3 rounded-xl text-xs">
+              🧪 Demo Data Dalein
+            </button>
+            <button onclick="openResetModal()" class="bg-red-50 text-red-700 font-bold py-2.5 px-3 rounded-xl text-xs">
+              🗑️ Saara Data Reset
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION (5 TABS) ==================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg bg-white border-t border-slate-200 px-1 py-2 flex justify-around items-center z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-forest-700 font-bold">
+        <span class="text-lg leading-none">🏠</span>
+        <span class="text-[11px]">Home</span>
+      </button>
+      <button onclick="switchTab('hisab')" id="nav-hisab" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-slate-500 font-medium">
+        <span class="text-lg leading-none">📋</span>
+        <span class="text-[11px]">Hisab</span>
+      </button>
+      <button onclick="switchTab('kisan')" id="nav-kisan" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-slate-500 font-medium">
+        <span class="text-lg leading-none">👨‍🌾</span>
+        <span class="text-[11px]">Kisan</span>
+      </button>
+      <button onclick="switchTab('qr')" id="nav-qr" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-slate-500 font-medium">
+        <span class="text-lg leading-none">📱</span>
+        <span class="text-[11px]">QR Pay</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-slate-500 font-medium">
+        <span class="text-lg leading-none">⚙️</span>
+        <span class="text-[11px]">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL 1: ADD / EDIT HISAB ENTRY ==================== -->
+  <div id="entryModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-forest-700 text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+        <h3 id="entryModalTitle" class="text-base font-extrabold">📝 Naya Hisab Jodein</h3>
+        <button onclick="closeEntryModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form id="entryForm" onsubmit="saveEntryForm(event)" class="p-4 overflow-y-auto space-y-3">
+        <input type="hidden" id="editingEntryId" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kisan ka Naam *</label>
+          <input id="entryCustomer" list="farmerNamesList" type="text" required placeholder="Jaise: Ramesh Yadav" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          <datalist id="farmerNamesList"></datalist>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number</label>
+            <input id="entryPhone" type="tel" placeholder="10 digit" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Gaon (Village)</label>
+            <input id="entryVillage" type="text" placeholder="Jaise: Rampur" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tarikh (Date)</label>
+            <input id="entryDate" type="date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-forest-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kaam ka Prakar</label>
+            <select id="entryWorkType" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-700">
+              <option value="Rotavator">Rotavator</option>
+              <option value="Cultivator">Cultivator</option>
+              <option value="Harrow">Harrow</option>
+              <option value="Trolley">Trolley</option>
+              <option value="Plough">Plough (Hal)</option>
+              <option value="Leveler">Leveler</option>
+              <option value="Thresher">Thresher</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Time & Rate -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Ghante (Hrs)</label>
+            <input id="entryHours" type="number" min="0" value="1" oninput="recalcEntryTotal()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Minute (Mins)</label>
+            <input id="entryMinutes" type="number" min="0" max="59" value="0" oninput="recalcEntryTotal()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Rate (₹/Hr)</label>
+            <input id="entryRate" type="number" min="0" value="800" oninput="recalcEntryTotal()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+          </div>
+        </div>
+
+        <!-- Auto Calculated Total -->
+        <div class="bg-forest-50 border border-forest-200 rounded-2xl p-3 flex items-center justify-between">
+          <span class="text-xs font-bold text-forest-800">Kul Rashi (Auto Total)</span>
+          <span id="entryTotalPreview" class="text-lg font-extrabold text-forest-800">₹800</span>
+        </div>
+
+        <!-- Initial Payment -->
+        <div id="entryPaymentSection" class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Abhi Mila Paisa (₹)</label>
+            <input id="entryPaid" type="number" min="0" value="0" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Payment Mode</label>
+            <select id="entryPayMode" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+              <option value="offline">💵 Offline Cash</option>
+              <option value="online">📱 Online UPI</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Notes (Khet / Vivaran)</label>
+          <input id="entryNotes" type="text" placeholder="Optional note..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+        </div>
+
+        <button type="submit" class="w-full bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white font-extrabold py-3 rounded-xl text-sm shadow">
+          ✅ Hisab Save Karein
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: PAISA JAMA ==================== -->
+  <div id="jamaModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-charcoal">💰 Paisa Jama Karein</h3>
+        <button onclick="closeJamaModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <p id="jamaInfoText" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl font-semibold"></p>
+      <form onsubmit="submitJamaPayment(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kitna Paisa Mila (₹)</label>
+          <input id="jamaAmountInput" type="number" min="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-extrabold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Payment Mode</label>
+          <select id="jamaModeInput" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
+            <option value="online">📱 Online UPI (PhonePe / GPay)</option>
+            <option value="offline">💵 Offline Cash</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full bg-forest-700 text-white font-extrabold py-3 rounded-xl text-sm shadow">
+          ✅ Jama Karein
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: QR CODE POPUP ==================== -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 id="qrModalTitle" class="text-base font-extrabold text-charcoal">📱 UPI QR Code</h3>
+        <button onclick="closeQrModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <p id="qrModalSubtitle" class="text-xs text-slate-500 font-semibold"></p>
+      <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col items-center">
+        <div id="modalQrBox" class="bg-white p-2.5 rounded-xl shadow-sm"></div>
+        <p id="modalQrUpiLabel" class="text-xs font-bold text-forest-800 mt-2.5"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <a id="modalUpiDeepLink" href="#" class="bg-forest-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center">
+          🚀 UPI App
+        </a>
+        <button onclick="closeQrModal()" class="bg-slate-100 text-slate-700 font-bold py-2.5 rounded-xl text-xs">
+          Band Karein
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: KISAN KHATA DETAIL ==================== -->
+  <div id="kisanDetailModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex justify-center items-end sm:items-center">
+    <div class="bg-[#F8FAFC] w-full max-w-lg h-[95vh] sm:h-[90vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-forest-700 text-white px-4 py-4 flex items-center justify-between shrink-0">
+        <div class="min-w-0">
+          <h3 id="kdName" class="text-base font-extrabold truncate">Kisan Ka Naam</h3>
+          <p id="kdMeta" class="text-xs text-forest-100 truncate">Gaon • Mobile</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="addEntryForActiveKisan()" class="bg-harvest-500 text-charcoal text-xs font-extrabold px-3 py-1.5 rounded-xl">
+            + Naya Kaam
+          </button>
+          <button onclick="closeKisanDetail()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold">✕</button>
+        </div>
+      </div>
+      <div id="kisanDetailBody" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: LOGIN & CLOUD SYNC ==================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md max-h-[92vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-forest-700 text-white px-4 py-3.5 flex items-center justify-between">
+        <h3 class="text-base font-extrabold">☁️ Cloud Login & Sync</h3>
+        <button onclick="closeAuthModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Logged-in Status Box -->
+        <div id="authLoggedInBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2 text-center">
+          <p class="text-xs font-bold text-emerald-700">✅ Cloud Sync Active Hai</p>
+          <p id="authUserLabel" class="text-sm font-extrabold text-charcoal break-all"></p>
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            <button onclick="triggerManualCloudSync()" class="bg-forest-700 text-white font-bold py-2 rounded-xl text-xs">🔄 Sync Now</button>
+            <button onclick="handleCloudLogout()" class="bg-red-100 text-red-700 font-bold py-2 rounded-xl text-xs">🚪 Logout</button>
+          </div>
+        </div>
+
+        <!-- Login Forms -->
+        <div id="authFormsBox" class="space-y-4">
+          <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+            <button id="authTabPhone" onclick="switchAuthMode('phone')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-forest-700 shadow-xs">📱 Mobile + PIN</button>
+            <button id="authTabEmail" onclick="switchAuthMode('email')" class="py-2 rounded-lg text-xs font-bold text-slate-600">📧 Gmail / Email</button>
+          </div>
+
+          <!-- Phone + PIN Form -->
+          <form id="phoneAuthForm" onsubmit="handlePhonePinLogin(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">10-Digit Mobile Number</label>
+              <input id="authPhoneInput" type="tel" pattern="[0-9]{10}" maxlength="10" required placeholder="9876543210" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">4-Digit Secret PIN</label>
+              <input id="authPinInput" type="password" pattern="[0-9]{4}" maxlength="4" required placeholder="1234" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+            </div>
+            <button type="submit" class="w-full bg-forest-700 text-white font-extrabold py-3 rounded-xl text-sm shadow">
+              🔐 Mobile + PIN se Login / Register
+            </button>
+          </form>
+
+          <!-- Email / Gmail Form -->
+          <div id="emailAuthFormBox" class="hidden space-y-3">
+            <button onclick="handleGoogleLogin()" class="w-full bg-white border-2 border-slate-200 hover:bg-slate-50 text-charcoal font-extrabold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2">
+              <span>🌐</span> Google (Gmail) se Login Karein
+            </button>
+            <div class="text-center text-[11px] text-slate-400 font-bold">— YA EMAIL SE —</div>
+            <form onsubmit="handleEmailLogin(event)" class="space-y-2.5">
+              <input id="authEmailInput" type="email" required placeholder="aapka@gmail.com" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+              <input id="authPassInput" type="password" minlength="6" required placeholder="Password (min 6 letters)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+              <button type="submit" class="w-full bg-forest-700 text-white font-extrabold py-3 rounded-xl text-sm shadow">
+                📧 Email se Login / Register
+              </button>
+            </form>
+          </div>
+          <p class="text-[11px] text-slate-500 text-center">Dusre phone me same Mobile+PIN ya Gmail se login karne par saara data wapas aa jayega.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: CONFIRM DELETE / RESET ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mx-auto">⚠️</div>
+      <div>
+        <h3 id="confirmTitle" class="text-base font-extrabold text-charcoal">Confirm Karein</h3>
+        <p id="confirmDesc" class="text-xs text-slate-500 mt-1">Kya aap pakka ye karna chahte hain?</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Nahi</button>
+        <button id="confirmOkBtn" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs shadow">Haan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <!-- ==================== CORE OFFLINE-FIRST APP SCRIPT (NEVER BLOCKED) ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- Safe Storage Helpers --------------------
+      const STORAGE_KEYS = {
+        ENTRIES: 'tb_entries_v2',
+        SETTINGS: 'tb_settings_v2',
+        TIMER: 'tb_timer_v2'
+      };
+
+      function safeGetStorage(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSetStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore storage quota or iframe restrictions
+        }
+      }
+
+      // -------------------- Formatting Helpers --------------------
+      function getTodayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatINR(num) {
+        return '₹' + Math.round(Number(num) || 0).toLocaleString('en-IN');
+      }
+
+      function formatDuration(totalMins) {
+        const mins = Math.max(0, Math.round(Number(totalMins) || 0));
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h === 0) return `${m} Min`;
+        if (m === 0) return `${h} Hr`;
+        return `${h} Hr ${m} Min`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      let toastTimer = null;
+      window.showToast = function (msg) {
+        const el = document.getElementById('toastBox');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      };
+
+      // -------------------- App State --------------------
+      const DEFAULT_SETTINGS = {
+        ownerName: 'Mera Tractor Service',
+        ownerPhone: '',
+        upiId: '',
+        defaultRate: 800
+      };
+
+      const DEMO_ENTRIES = [
+        {
+          id: 'demo_1',
+          customerName: 'Ramesh Yadav',
+          phone: '9876543210',
+          village: 'Rampur',
+          date: getTodayStr(),
+          workType: 'Rotavator',
+          totalMinutes: 90,
+          rate: 900,
+          totalAmount: 1350,
+          paidAmount: 500,
+          onlinePaid: 500,
+          offlinePaid: 0,
+          bakaya: 850,
+          notes: 'Purab wala khet',
+          createdAt: Date.now() - 86400000
+        },
+        {
+          id: 'demo_2',
+          customerName: 'Ramesh Yadav',
+          phone: '9876543210',
+          village: 'Rampur',
+          date: getTodayStr(),
+          workType: 'Cultivator',
+          totalMinutes: 60,
+          rate: 800,
+          totalAmount: 800,
+          paidAmount: 300,
+          onlinePaid: 0,
+          offlinePaid: 300,
+          bakaya: 500,
+          notes: 'Gehu ki buwai se pehle',
+          createdAt: Date.now() - 43200000
+        },
+        {
+          id: 'demo_3',
+          customerName: 'Suresh Verma',
+          phone: '9123456780',
+          village: 'Kishanpur',
+          date: getTodayStr(),
+          workType: 'Harrow',
+          totalMinutes: 75,
+          rate: 800,
+          totalAmount: 1000,
+          paidAmount: 1000,
+          onlinePaid: 1000,
+          offlinePaid: 0,
+          bakaya: 0,
+          notes: 'Poora jama',
+          createdAt: Date.now() - 20000000
+        }
+      ];
+
+      let ownerSettings = Object.assign({}, DEFAULT_SETTINGS, safeGetStorage(STORAGE_KEYS.SETTINGS, {}));
+      let entries = safeGetStorage(STORAGE_KEYS.ENTRIES, null);
+      if (!Array.isArray(entries)) {
+        entries = DEMO_ENTRIES.slice();
+        safeSetStorage(STORAGE_KEYS.ENTRIES, entries);
+      }
+
+      let currentTab = 'home';
+      let currentHisabFilter = 'all';
+      let currentKisanFilter = 'all';
+      let activeKisanKey = null;
+      let activeJamaId = null;
+
+      // Timer state (persisted across reloads)
+      let timerState = Object.assign(
+        { running: false, startTime: 0, elapsedMs: 0, workType: 'Rotavator', rate: ownerSettings.defaultRate || 800 },
+        safeGetStorage(STORAGE_KEYS.TIMER, {})
+      );
+      let timerInterval = null;
+
+      function persistAll(pushToCloud = true) {
+        safeSetStorage(STORAGE_KEYS.ENTRIES, entries);
+        safeSetStorage(STORAGE_KEYS.SETTINGS, ownerSettings);
+        if (pushToCloud && window.TractorBookCloud && typeof window.TractorBookCloud.pushData === 'function') {
+          window.TractorBookCloud.pushData({ entries, settings: ownerSettings });
+        }
+      }
+
+      // Expose state bridge for optional Firebase Cloud module
+      window.TractorBookApp = {
+        getData: () => ({ entries, settings: ownerSettings }),
+        applyCloudData: (cloudData) => {
+          if (!cloudData) return;
+          if (Array.isArray(cloudData.entries)) entries = cloudData.entries;
+          if (cloudData.settings) ownerSettings = Object.assign({}, DEFAULT_SETTINGS, cloudData.settings);
+          persistAll(false);
+          applySettingsToUI();
+          renderAll();
+        },
+        updateSyncUI: (userLabel) => {
+          const dot = document.getElementById('syncDot');
+          const badge = document.getElementById('syncBadgeText');
+          const sub = document.getElementById('settingsAuthSubtitle');
+          const loggedInBox = document.getElementById('authLoggedInBox');
+          const formsBox = document.getElementById('authFormsBox');
+          const userLabelEl = document.getElementById('authUserLabel');
+
+          if (userLabel) {
+            dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            badge.textContent = 'Synced';
+            sub.textContent = `Logged in: ${userLabel}`;
+            loggedInBox.classList.remove('hidden');
+            formsBox.classList.add('hidden');
+            userLabelEl.textContent = userLabel;
+          } else {
+            dot.className = 'w-2 h-2 rounded-full bg-harvest-400';
+            badge.textContent = 'Guest';
+            sub.textContent = 'Dusre phone me data lane ke liye login karein';
+            loggedInBox.classList.add('hidden');
+            formsBox.classList.remove('hidden');
+          }
+        }
+      };
+
+      // -------------------- Navigation --------------------
+      window.switchTab = function (tabName) {
+        currentTab = tabName;
+        ['home', 'hisab', 'kisan', 'qr', 'settings'].forEach((t) => {
+          const sec = document.getElementById(`tab-${t}`);
+          const btn = document.getElementById(`nav-${t}`);
+          if (sec) sec.classList.toggle('hidden', t !== tabName);
+          if (btn) {
+            if (t === tabName) {
+              btn.classList.remove('text-slate-500', 'font-medium');
+              btn.classList.add('text-forest-700', 'font-bold');
+            } else {
+              btn.classList.add('text-slate-500', 'font-medium');
+              btn.classList.remove('text-forest-700', 'font-bold');
+            }
+          }
+        });
+        if (tabName === 'qr') renderQuickQr();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      // -------------------- Live Timer Logic --------------------
+      function getTimerElapsedMs() {
+        return timerState.running
+          ? timerState.elapsedMs + (Date.now() - timerState.startTime)
+          : timerState.elapsedMs;
+      }
+
+      window.saveTimerMeta = function () {
+        timerState.workType = document.getElementById('timerWorkType').value;
+        timerState.rate = Number(document.getElementById('timerRateInput').value) || 0;
+        safeSetStorage(STORAGE_KEYS.TIMER, timerState);
+      };
+
+      window.updateTimerDisplay = function () {
+        const ms = getTimerElapsedMs();
+        const totalSec = Math.floor(ms / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+        const rate = Number(document.getElementById('timerRateInput').value) || 0;
+        const est = Math.round((ms / 3600000) * rate);
+        document.getElementById('timerEstAmount').textContent = `Anumanit Bill: ${formatINR(est)}`;
+
+        const btn = document.getElementById('btnTimerToggle');
+        const pill = document.getElementById('timerStatusPill');
+        if (timerState.running) {
+          btn.textContent = '⏸ Pause';
+          btn.className = 'bg-amber-500 hover:bg-amber-600 active:scale-95 transition text-charcoal font-extrabold py-2.5 rounded-xl text-xs shadow';
+          pill.textContent = 'Chal Raha Hai';
+          pill.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase';
+        } else {
+          btn.textContent = ms > 0 ? '▶ Resume' : '▶ Start';
+          btn.className = 'bg-forest-700 hover:bg-forest-800 active:scale-95 transition text-white font-bold py-2.5 rounded-xl text-xs shadow';
+          pill.textContent = ms > 0 ? 'Paused' : 'Ruka Hua';
+          pill.className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-extrabold uppercase';
+        }
+      };
+
+      window.toggleTimer = function () {
+        if (timerState.running) {
+          timerState.elapsedMs += Date.now() - timerState.startTime;
+          timerState.running = false;
+          clearInterval(timerInterval);
+        } else {
+          timerState.startTime = Date.now();
+          timerState.running = true;
+          clearInterval(timerInterval);
+          timerInterval = setInterval(window.updateTimerDisplay, 500);
+        }
+        safeSetStorage(STORAGE_KEYS.TIMER, timerState);
+        window.updateTimerDisplay();
+      };
+
+      window.resetTimer = function () {
+        clearInterval(timerInterval);
+        timerState.running = false;
+        timerState.elapsedMs = 0;
+        timerState.startTime = 0;
+        safeSetStorage(STORAGE_KEYS.TIMER, timerState);
+        window.updateTimerDisplay();
+        window.showToast('⏱️ Timer reset ho gaya');
+      };
+
+      window.saveTimerToHisab = function () {
+        const ms = getTimerElapsedMs();
+        const totalMins = Math.max(1, Math.round(ms / 60000));
+        if (timerState.running) window.toggleTimer();
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        window.openEntryModal({
+          workType: document.getElementById('timerWorkType').value,
+          rate: Number(document.getElementById('timerRateInput').value) || ownerSettings.defaultRate,
+          hours: hrs,
+          minutes: mins
+        });
+      };
+
+      // -------------------- Settings --------------------
+      function applySettingsToUI() {
+        document.getElementById('headerOwnerName').textContent = ownerSettings.ownerName || 'Mera Tractor Service';
+        document.getElementById('settingOwnerName').value = ownerSettings.ownerName || '';
+        document.getElementById('settingOwnerPhone').value = ownerSettings.ownerPhone || '';
+        document.getElementById('settingUpiId').value = ownerSettings.upiId || '';
+        document.getElementById('settingDefaultRate').value = ownerSettings.defaultRate || 800;
+        document.getElementById('qrSavedUpiDisplay').textContent = ownerSettings.upiId || 'Set nahi hai (Settings me dalein)';
+        document.getElementById('timerWorkType').value = timerState.workType || 'Rotavator';
+        document.getElementById('timerRateInput').value = timerState.rate || ownerSettings.defaultRate || 800;
+      }
+
+      window.saveOwnerSettings = function (e) {
+        e.preventDefault();
+        ownerSettings = {
+          ownerName: document.getElementById('settingOwnerName').value.trim() || 'Mera Tractor Service',
+          ownerPhone: document.getElementById('settingOwnerPhone').value.trim(),
+          upiId: document.getElementById('settingUpiId').value.trim(),
+          defaultRate: Number(document.getElementById('settingDefaultRate').value) || 800
+        };
+        persistAll(true);
+        applySettingsToUI();
+        window.showToast('✅ Settings save ho gayi!');
+      };
+
+      // -------------------- Add / Edit / Delete Entries --------------------
+      window.recalcEntryTotal = function () {
+        const h = Number(document.getElementById('entryHours').value) || 0;
+        const m = Number(document.getElementById('entryMinutes').value) || 0;
+        const rate = Number(document.getElementById('entryRate').value) || 0;
+        const total = Math.round(((h * 60 + m) / 60) * rate);
+        document.getElementById('entryTotalPreview').textContent = formatINR(total);
+        return total;
+      };
+
+      window.openEntryModal = function (prefill) {
+        document.getElementById('entryForm').reset();
+        document.getElementById('editingEntryId').value = '';
+        document.getElementById('entryModalTitle').textContent = '📝 Naya Hisab Jodein';
+        document.getElementById('entryPaymentSection').classList.remove('hidden');
+        document.getElementById('entryDate').value = getTodayStr();
+        document.getElementById('entryRate').value = ownerSettings.defaultRate || 800;
+        document.getElementById('entryHours').value = 1;
+        document.getElementById('entryMinutes').value = 0;
+
+        if (prefill) {
+          if (prefill.customerName) document.getElementById('entryCustomer').value = prefill.customerName;
+          if (prefill.phone) document.getElementById('entryPhone').value = prefill.phone;
+          if (prefill.village) document.getElementById('entryVillage').value = prefill.village;
+          if (prefill.workType) document.getElementById('entryWorkType').value = prefill.workType;
+          if (prefill.rate !== undefined) document.getElementById('entryRate').value = prefill.rate;
+          if (prefill.hours !== undefined) document.getElementById('entryHours').value = prefill.hours;
+          if (prefill.minutes !== undefined) document.getElementById('entryMinutes').value = prefill.minutes;
+        }
+
+        // Populate farmer autocomplete datalist
+        const names = Array.from(new Set(entries.map((x) => x.customerName).filter(Boolean)));
+        document.getElementById('farmerNamesList').innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+
+        window.recalcEntryTotal();
+        document.getElementById('entryModal').classList.remove('hidden');
+      };
+
+      window.openEditEntryModal = function (id) {
+        const entry = entries.find((x) => x.id === id);
+        if (!entry) return;
+        window.openEntryModal();
+        document.getElementById('editingEntryId').value = entry.id;
+        document.getElementById('entryModalTitle').textContent = '✏️ Hisab Edit Karein';
+        document.getElementById('entryCustomer').value = entry.customerName || '';
+        document.getElementById('entryPhone').value = entry.phone || '';
+        document.getElementById('entryVillage').value = entry.village || '';
+        document.getElementById('entryDate').value = entry.date || getTodayStr();
+        document.getElementById('entryWorkType').value = entry.workType || 'Rotavator';
+        document.getElementById('entryHours').value = Math.floor((entry.totalMinutes || 0) / 60);
+        document.getElementById('entryMinutes').value = (entry.totalMinutes || 0) % 60;
+        document.getElementById('entryRate').value = entry.rate || 800;
+        document.getElementById('entryNotes').value = entry.notes || '';
+        document.getElementById('entryPaymentSection').classList.add('hidden');
+        window.recalcEntryTotal();
+      };
+
+      window.closeEntryModal = function () {
+        document.getElementById('entryModal').classList.add('hidden');
+      };
+
+      window.saveEntryForm = function (e) {
+        e.preventDefault();
+        const editId = document.getElementById('editingEntryId').value;
+        const customerName = document.getElementById('entryCustomer').value.trim();
+        if (!customerName) return;
+
+        const phone = document.getElementById('entryPhone').value.trim();
+        const village = document.getElementById('entryVillage').value.trim();
+        const date = document.getElementById('entryDate').value || getTodayStr();
+        const workType = document.getElementById('entryWorkType').value;
+        const hrs = Number(document.getElementById('entryHours').value) || 0;
+        const mins = Number(document.getElementById('entryMinutes').value) || 0;
+        const totalMinutes = hrs * 60 + mins;
+        const rate = Number(document.getElementById('entryRate').value) || 0;
+        const totalAmount = Math.round((totalMinutes / 60) * rate);
+        const notes = document.getElementById('entryNotes').value.trim();
+
+        if (editId) {
+          const idx = entries.findIndex((x) => x.id === editId);
+          if (idx !== -1) {
+            const old = entries[idx];
+            const paid = Number(old.paidAmount) || 0;
+            entries[idx] = Object.assign({}, old, {
+              customerName, phone, village, date, workType, totalMinutes, rate, totalAmount, notes,
+              bakaya: Math.max(0, totalAmount - paid)
+            });
+          }
+          window.showToast('✅ Hisab update ho gaya!');
+        } else {
+          const paid = Math.min(totalAmount, Math.max(0, Number(document.getElementById('entryPaid').value) || 0));
+          const mode = document.getElementById('entryPayMode').value;
+          entries.unshift({
+            id: 'tb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            customerName,
+            phone,
+            village,
+            date,
+            workType,
+            totalMinutes,
+            rate,
+            totalAmount,
+            paidAmount: paid,
+            onlinePaid: mode === 'online' ? paid : 0,
+            offlinePaid: mode === 'offline' ? paid : 0,
+            bakaya: Math.max(0, totalAmount - paid),
+            notes,
+            createdAt: Date.now()
+          });
+          window.showToast('✅ Naya hisab jud gaya!');
+        }
+
+        persistAll(true);
+        window.closeEntryModal();
+        renderAll();
+      };
+
+      // -------------------- Confirm Modal (Delete / Reset) --------------------
+      window.openDeleteEntry = function (id) {
+        const entry = entries.find((x) => x.id === id);
+        if (!entry) return;
+        document.getElementById('confirmTitle').textContent = 'Hisab Delete Karein?';
+        document.getElementById('confirmDesc').textContent = `${entry.customerName} (${entry.workType} - ${formatINR(entry.totalAmount)}) ka hisab hat jayega.`;
+        document.getElementById('confirmOkBtn').onclick = () => {
+          entries = entries.filter((x) => x.id !== id);
+          persistAll(true);
+          window.closeConfirmModal();
+          renderAll();
+          window.showToast('🗑️ Entry delete ho gayi');
+        };
+        document.getElementById('confirmModal').classList.remove('hidden');
+      };
+
+      window.openResetModal = function () {
+        document.getElementById('confirmTitle').textContent = 'Saara Data Reset Karein?';
+        document.getElementById('confirmDesc').textContent = 'Sabhi hisab aur kisan entries delete ho jayengi.';
+        document.getElementById('confirmOkBtn').onclick = () => {
+          entries = [];
+          persistAll(true);
+          window.closeConfirmModal();
+          renderAll();
+          window.showToast('🗑️ Saara data clear ho gaya');
+        };
+        document.getElementById('confirmModal').classList.remove('hidden');
+      };
+
+      window.closeConfirmModal = function () {
+        document.getElementById('confirmModal').classList.add('hidden');
+      };
+
+      // -------------------- Paisa Jama Modal --------------------
+      window.openJamaModal = function (id) {
+        const entry = entries.find((x) => x.id === id);
+        if (!entry) return;
+        activeJamaId = id;
+        document.getElementById('jamaInfoText').textContent = `${entry.customerName} • ${entry.workType} • Bakaya: ${formatINR(entry.bakaya)}`;
+        document.getElementById('jamaAmountInput').value = entry.bakaya;
+        document.getElementById('jamaModal').classList.remove('hidden');
+      };
+
+      window.closeJamaModal = function () {
+        activeJamaId = null;
+        document.getElementById('jamaModal').classList.add('hidden');
+      };
+
+      window.submitJamaPayment = function (e) {
+        e.preventDefault();
+        const entry = entries.find((x) => x.id === activeJamaId);
+        if (!entry) return;
+        const amt = Math.max(0, Number(document.getElementById('jamaAmountInput').value) || 0);
+        const mode = document.getElementById('jamaModeInput').value;
+        if (amt <= 0) return;
+
+        entry.paidAmount = (Number(entry.paidAmount) || 0) + amt;
+        if (mode === 'online') entry.onlinePaid = (Number(entry.onlinePaid) || 0) + amt;
+        else entry.offlinePaid = (Number(entry.offlinePaid) || 0) + amt;
+        entry.bakaya = Math.max(0, (Number(entry.totalAmount) || 0) - entry.paidAmount);
+
+        persistAll(true);
+        window.closeJamaModal();
+        renderAll();
+        window.showToast(`✅ ${formatINR(amt)} jama ho gaya!`);
+      };
+
+      // -------------------- QR Code Generator (PhonePe / GPay) --------------------
+      function buildUpiUri(amount, note) {
+        const upi = (ownerSettings.upiId || '').trim();
+        const pn = encodeURIComponent(ownerSettings.ownerName || 'Tractor Book');
+        const tn = encodeURIComponent(note || 'TractorBook');
+        let uri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${pn}&cu=INR&tn=${tn}`;
+        if (Number(amount) > 0) uri += `&am=${Number(amount).toFixed(2)}`;
+        return uri;
+      }
+
+      function drawQrIntoElement(containerEl, text) {
+        containerEl.innerHTML = '';
+        if (typeof window.QRCode !== 'undefined') {
+          try {
+            new window.QRCode(containerEl, {
+              text,
+              width: 190,
+              height: 190,
+              colorDark: '#1E293B',
+              colorLight: '#FFFFFF',
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+            return true;
+          } catch (err) {
+            // Fallback below
+          }
+        }
+        containerEl.innerHTML = `<div class="p-4 text-xs text-slate-600 font-bold text-center">QR library offline hai.<br/>UPI ID: ${escapeHtml(ownerSettings.upiId)}</div>`;
+        return false;
+      }
+
+      window.renderQuickQr = function () {
+        const box = document.getElementById('qrCanvasBox');
+        const status = document.getElementById('qrStatusText');
+        const link = document.getElementById('quickUpiDeepLink');
+
+        if (!ownerSettings.upiId) {
+          box.innerHTML = '<p class="text-xs text-red-600 font-bold p-4 text-center">⚠️ Pehle Settings me apna UPI ID save karein</p>';
+          status.textContent = '';
+          link.classList.add('hidden');
+          return;
+        }
+
+        const amt = Number(document.getElementById('quickQrAmount').value) || 0;
+        const note = document.getElementById('quickQrNote').value.trim() || 'TractorBook';
+        const uri = buildUpiUri(amt, note);
+        drawQrIntoElement(box, uri);
+        status.textContent = amt > 0 ? `Scan karke ${formatINR(amt)} bhejein` : `UPI ID: ${ownerSettings.upiId}`;
+        link.href = uri;
+        link.classList.remove('hidden');
+      };
+
+      window.openQrModal = function (title, subtitle, amount, note) {
+        if (!ownerSettings.upiId) {
+          window.showToast('⚠️ Pehle Settings me apna UPI ID save karein');
+          window.switchTab('settings');
+          return;
+        }
+        document.getElementById('qrModalTitle').textContent = title;
+        document.getElementById('qrModalSubtitle').textContent = subtitle;
+        const uri = buildUpiUri(amount, note || 'TractorBook');
+        drawQrIntoElement(document.getElementById('modalQrBox'), uri);
+        document.getElementById('modalQrUpiLabel').textContent = `${ownerSettings.upiId} • ${formatINR(amount)}`;
+        document.getElementById('modalUpiDeepLink').href = uri;
+        document.getElementById('qrModal').classList.remove('hidden');
+      };
+
+      window.closeQrModal = function () {
+        document.getElementById('qrModal').classList.add('hidden');
+      };
+
+      // -------------------- WhatsApp Share --------------------
+      window.shareEntryWhatsApp = function (id) {
+        const e = entries.find((x) => x.id === id);
+        if (!e) return;
+        const lines = [
+          `🚜 *TRACTOR BOOK - Hisab*`,
+          `Service: ${ownerSettings.ownerName}`,
+          `Kisan: *${e.customerName}*${e.village ? ' (' + e.village + ')' : ''}`,
+          `Date: ${e.date} | Kaam: *${e.workType}*`,
+          `Time: ${e.totalMinutes} Min (${formatDuration(e.totalMinutes)}) @ ${formatINR(e.rate)}/hr`,
+          `Total Bill: *${formatINR(e.totalAmount)}*`,
+          `Mila: ${formatINR(e.paidAmount)} | Bakaya: *${formatINR(e.bakaya)}*`
+        ];
+        if (e.bakaya > 0 && ownerSettings.upiId) lines.push(`UPI Payment: ${ownerSettings.upiId}`);
+        const phone = (e.phone || '').replace(/\D/g, '');
+        const url = phone.length >= 10
+          ? `https://wa.me/91${phone.slice(-10)}?text=${encodeURIComponent(lines.join('\n'))}`
+          : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+        window.open(url, '_blank');
+      };
+
+      // -------------------- Kisan Grouping & Khata Detail --------------------
+      function getKisanKey(e) {
+        return `${(e.customerName || 'Unknown').trim().toLowerCase()}||${(e.village || '').trim().toLowerCase()}`;
+      }
+
+      function getGroupedKisans() {
+        const map = new Map();
+        entries.forEach((e) => {
+          const key = getKisanKey(e);
+          if (!map.has(key)) {
+            map.set(key, {
+              key,
+              name: (e.customerName || 'Unknown').trim(),
+              village: (e.village || '').trim(),
+              phone: (e.phone || '').trim(),
+              totalMinutes: 0,
+              totalAmount: 0,
+              totalPaid: 0,
+              onlinePaid: 0,
+              offlinePaid: 0,
+              totalBakaya: 0,
+              workBreakdown: {},
+              entries: []
+            });
+          }
+          const k = map.get(key);
+          if (!k.phone && e.phone) k.phone = e.phone.trim();
+          k.totalMinutes += Number(e.totalMinutes) || 0;
+          k.totalAmount += Number(e.totalAmount) || 0;
+          k.totalPaid += Number(e.paidAmount) || 0;
+          k.onlinePaid += Number(e.onlinePaid) || 0;
+          k.offlinePaid += Number(e.offlinePaid) || 0;
+          k.totalBakaya += Number(e.bakaya) || 0;
+          k.entries.push(e);
+
+          const wt = e.workType || 'Other';
+          if (!k.workBreakdown[wt]) k.workBreakdown[wt] = { count: 0, minutes: 0, amount: 0 };
+          k.workBreakdown[wt].count += 1;
+          k.workBreakdown[wt].minutes += Number(e.totalMinutes) || 0;
+          k.workBreakdown[wt].amount += Number(e.totalAmount) || 0;
+        });
+
+        return Array.from(map.values()).sort((a, b) => b.totalBakaya - a.totalBakaya || a.name.localeCompare(b.name));
+      }
+
+      window.setKisanFilter = function (f) {
+        currentKisanFilter = f;
+        document.querySelectorAll('.kisan-filter-chip').forEach((btn) => {
+          const active = btn.dataset.kfilter === f;
+          btn.className = active
+            ? 'kisan-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-forest-700 text-white'
+            : 'kisan-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200';
+        });
+        renderKisanList();
+      };
+
+      window.renderKisanList = function () {
+        const box = document.getElementById('kisanListContainer');
+        const q = (document.getElementById('kisanSearchInput').value || '').toLowerCase().trim();
+        const list = getGroupedKisans().filter((k) => {
+          const match = k.name.toLowerCase().includes(q) || k.village.toLowerCase().includes(q) || k.phone.toLowerCase().includes(q);
+          if (!match) return false;
+          if (currentKisanFilter === 'bakaya') return k.totalBakaya > 0;
+          if (currentKisanFilter === 'clear') return k.totalBakaya === 0;
+          return true;
+        });
+
+        if (list.length === 0) {
+          box.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center border border-slate-200"><p class="text-3xl mb-2">👨‍🌾</p><p class="text-sm font-bold text-slate-700">Koi kisan nahi mila</p></div>';
+          return;
+        }
+
+        box.innerHTML = list.map((k) => {
+          const safeKey = k.key.replace(/'/g, "\\'");
+          const badge = k.totalBakaya > 0
+            ? `<span class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-[11px] font-extrabold">Bakaya: ${formatINR(k.totalBakaya)}</span>`
+            : `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">✓ Clear</span>`;
+
+          return `
+            <div onclick="openKisanDetail('${safeKey}')" class="cursor-pointer bg-white hover:border-forest-600 active:scale-[0.99] transition rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 shrink-0 rounded-xl bg-forest-50 text-forest-700 font-extrabold text-sm flex items-center justify-center border border-forest-100">${escapeHtml(k.name.charAt(0).toUpperCase())}</div>
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-extrabold text-charcoal truncate">${escapeHtml(k.name)}</h3>
+                    <p class="text-[11px] text-slate-500 truncate">${k.village ? '📍 ' + escapeHtml(k.village) : 'Gaon nahi likha'}${k.phone ? ' • 📞 ' + escapeHtml(k.phone) : ''}</p>
+                  </div>
+                </div>
+                ${badge}
+              </div>
+              <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2 text-center">
+                <div><p class="text-[10px] text-slate-400 font-semibold">Time (${k.entries.length})</p><p class="text-xs font-extrabold">${k.totalMinutes} Min</p></div>
+                <div class="border-x border-slate-200"><p class="text-[10px] text-slate-400 font-semibold">Total Bill</p><p class="text-xs font-extrabold">${formatINR(k.totalAmount)}</p></div>
+                <div><p class="text-[10px] text-slate-400 font-semibold">Mila</p><p class="text-xs font-extrabold text-forest-700">${formatINR(k.totalPaid)}</p></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      window.openKisanDetail = function (key) {
+        activeKisanKey = key;
+        renderKisanDetail();
+        document.getElementById('kisanDetailModal').classList.remove('hidden');
+      };
+
+      window.closeKisanDetail = function () {
+        activeKisanKey = null;
+        document.getElementById('kisanDetailModal').classList.add('hidden');
+      };
+
+      window.addEntryForActiveKisan = function () {
+        const k = getGroupedKisans().find((x) => x.key === activeKisanKey);
+        if (!k) return;
+        window.openEntryModal({ customerName: k.name, village: k.village, phone: k.phone });
+      };
+
+      function renderKisanDetail() {
+        if (!activeKisanKey) return;
+        const k = getGroupedKisans().find((x) => x.key === activeKisanKey);
+        if (!k) { window.closeKisanDetail(); return; }
+
+        document.getElementById('kdName').textContent = k.name;
+        document.getElementById('kdMeta').textContent = `${k.village ? '📍 ' + k.village : 'Gaon nahi likha'}${k.phone ? ' • 📞 ' + k.phone : ''} • ${k.entries.length} Kaam`;
+
+        const safeKey = k.key.replace(/'/g, "\\'");
+        const workHtml = Object.entries(k.workBreakdown).map(([wt, info]) => `
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+            <div><span class="text-xs font-extrabold text-forest-800">${escapeHtml(wt)}</span> <span class="text-[11px] text-slate-500">(${info.count} baar)</span></div>
+            <div class="text-right"><span class="text-xs font-bold">${info.minutes} Min</span> • <span class="text-xs font-extrabold text-forest-700">${formatINR(info.amount)}</span></div>
+          </div>
+        `).join('');
+
+        const histHtml = k.entries.map((e) => `
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-forest-800 bg-forest-50 px-2 py-0.5 rounded-md">${escapeHtml(e.workType)} • ${escapeHtml(e.date)}</span>
+              <span class="text-xs font-extrabold ${e.bakaya > 0 ? 'text-red-600' : 'text-emerald-600'}">${e.bakaya > 0 ? 'Bakaya ' + formatINR(e.bakaya) : '✓ Clear'}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-600">
+              <span>⏱️ <strong>${e.totalMinutes} Min</strong> (${formatDuration(e.totalMinutes)}) @ ${formatINR(e.rate)}/hr</span>
+              <span>Bill: <strong class="text-charcoal">${formatINR(e.totalAmount)}</strong></span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+              <span>Mila: <strong class="text-forest-700">${formatINR(e.paidAmount)}</strong></span>
+              <div class="flex gap-1.5">
+                ${e.bakaya > 0 ? `<button onclick="openJamaModal('${e.id}')" class="bg-forest-700 text-white px-2.5 py-1 rounded-lg font-bold">+ Jama</button>` : ''}
+                <button onclick="openEditEntryModal('${e.id}')" class="bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-bold">✏️ Edit</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        document.getElementById('kisanDetailBody').innerHTML = `
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="col-span-2 bg-white p-3 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div><p class="text-[11px] font-semibold text-slate-500">Total Time Chala</p><p class="text-base font-extrabold">${k.totalMinutes} Min <span class="text-xs text-slate-500">(${formatDuration(k.totalMinutes)})</span></p></div>
+              <span class="text-2xl">⏱️</span>
+            </div>
+            <div class="bg-white p-3 rounded-2xl border border-slate-200"><p class="text-[11px] font-semibold text-slate-500">Kul Rashi (Bill)</p><p class="text-lg font-extrabold">${formatINR(k.totalAmount)}</p></div>
+            <div class="bg-red-50 p-3 rounded-2xl border border-red-200"><p class="text-[11px] font-semibold text-red-600">Kul Bakaya</p><p class="text-lg font-extrabold text-red-700">${formatINR(k.totalBakaya)}</p></div>
+            <div class="col-span-2 bg-white p-3 rounded-2xl border border-slate-200">
+              <div class="flex justify-between mb-1.5"><span class="text-[11px] font-semibold text-slate-500">Total Paisa Mila</span><span class="text-base font-extrabold text-forest-700">${formatINR(k.totalPaid)}</span></div>
+              <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-100 text-[11px]">
+                <div class="bg-blue-50 text-blue-800 font-bold px-2.5 py-1 rounded-lg flex justify-between"><span>📱 Online</span><span>${formatINR(k.onlinePaid)}</span></div>
+                <div class="bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1 rounded-lg flex justify-between"><span>💵 Cash</span><span>${formatINR(k.offlinePaid)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportKisanPDF('${safeKey}', 'download')" class="bg-forest-700 text-white font-bold py-3 rounded-2xl shadow text-xs">📄 PDF Download</button>
+            <button onclick="exportKisanPDF('${safeKey}', 'share')" class="bg-harvest-500 text-charcoal font-extrabold py-3 rounded-2xl shadow text-xs">📤 PDF Share</button>
+            <button onclick="openQrModal('QR: ${escapeHtml(k.name)}', 'Kul Bakaya: ${formatINR(k.totalBakaya)}', ${k.totalBakaya || k.totalAmount}, 'TractorBook')" class="bg-charcoal text-white font-bold py-2.5 rounded-xl text-xs">📱 UPI QR</button>
+            <button onclick="shareKisanWhatsApp('${safeKey}')" class="bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs">💬 WhatsApp</button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+            <h4 class="text-xs font-extrabold text-charcoal">🚜 Kya-Kya Chala Hai</h4>
+            <div class="space-y-1.5">${workHtml}</div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold text-charcoal px-1">📋 Poora Hisab History (${k.entries.length})</h4>
+            <div class="space-y-2">${histHtml}</div>
+          </div>
+        `;
+      }
+
+      window.shareKisanWhatsApp = function (key) {
+        const k = getGroupedKisans().find((x) => x.key === key);
+        if (!k) return;
+        const workLines = Object.entries(k.workBreakdown).map(([wt, info]) => `• ${wt}: ${info.count} baar (${info.minutes} Min) = ${formatINR(info.amount)}`);
+        const lines = [
+          `🚜 *TRACTOR BOOK — Kisan Hisab*`,
+          `Service: ${ownerSettings.ownerName}`,
+          `Kisan: *${k.name}*${k.village ? ' (' + k.village + ')' : ''}`,
+          `Total Time: *${k.totalMinutes} Min* (${formatDuration(k.totalMinutes)})`,
+          `\n*Kaam ka Vivaran:*`,
+          ...workLines,
+          `\nKul Bill: *${formatINR(k.totalAmount)}*`,
+          `Mila: ${formatINR(k.totalPaid)} (Online: ${formatINR(k.onlinePaid)}, Cash: ${formatINR(k.offlinePaid)})`,
+          `Kul Bakaya: *${formatINR(k.totalBakaya)}*`
+        ];
+        if (k.totalBakaya > 0 && ownerSettings.upiId) lines.push(`\nUPI Payment: ${ownerSettings.upiId}`);
+        const phone = (k.phone || '').replace(/\D/g, '');
+        const url = phone.length >= 10
+          ? `https://wa.me/91${phone.slice(-10)}?text=${encodeURIComponent(lines.join('\n'))}`
+          : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+        window.open(url, '_blank');
+      };
+
+      // -------------------- Branded PDF Export & Share --------------------
+      window.exportKisanPDF = async function (key, action) {
+        const k = getGroupedKisans().find((x) => x.key === key);
+        if (!k) return;
+
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          window.showToast('⚠️ PDF library load nahi hui (internet check karein)');
+          return;
+        }
+
+        try {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          const fmtRs = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+
+          // Bold Green & Yellow TRACTOR BOOK Header Banner
+          doc.setFillColor(27, 94, 32);
+          doc.rect(0, 0, 210, 32, 'F');
+          doc.setFillColor(251, 192, 45);
+          doc.rect(0, 32, 210, 3, 'F');
+
+          doc.setTextColor(251, 192, 45);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(22);
+          doc.text('TRACTOR BOOK', 14, 15);
+
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.text(ownerSettings.ownerName || 'Tractor Service', 14, 22);
+          const contact = [ownerSettings.ownerPhone ? 'Mob: ' + ownerSettings.ownerPhone : '', ownerSettings.upiId ? 'UPI: ' + ownerSettings.upiId : ''].filter(Boolean).join('  |  ');
+          if (contact) { doc.setFontSize(9); doc.text(contact, 14, 28); }
+
+          doc.setFontSize(9);
+          doc.text('Date: ' + getTodayStr(), 196, 15, { align: 'right' });
+          doc.text('Kisan Hisab Statement', 196, 22, { align: 'right' });
+
+          // Farmer Info Box
+          doc.setTextColor(30, 41, 59);
+          doc.setFillColor(248, 250, 252);
+          doc.roundedRect(14, 41, 182, 20, 3, 3, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('Kisan Ka Naam: ' + k.name, 18, 49);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.text('Gaon: ' + (k.village || '-') + '     |     Mobile: ' + (k.phone || '-'), 18, 56);
+
+          // Summary Table
+          doc.autoTable({
+            startY: 66,
+            head: [['Kul Time Chala', 'Kul Rashi (Bill)', 'Paisa Mila (Online + Cash)', 'Kul Bakaya']],
+            body: [[
+              `${k.totalMinutes} Min (${formatDuration(k.totalMinutes)})`,
+              fmtRs(k.totalAmount),
+              `${fmtRs(k.totalPaid)}\n(UPI: ${fmtRs(k.onlinePaid)} | Cash: ${fmtRs(k.offlinePaid)})`,
+              fmtRs(k.totalBakaya)
+            ]],
+            theme: 'grid',
+            headStyles: { fillColor: [27, 94, 32], textColor: 255, fontStyle: 'bold', fontSize: 9 },
+            bodyStyles: { fontSize: 9.5, fontStyle: 'bold', textColor: [30, 41, 59] },
+            columnStyles: { 3: { textColor: [185, 28, 28] } },
+            margin: { left: 14, right: 14 }
+          });
+
+          // Work-wise Breakdown
+          let y = doc.lastAutoTable.finalY + 8;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.setTextColor(27, 94, 32);
+          doc.text('Kya-Kya Chala Hai (Work Summary)', 14, y);
+
+          doc.autoTable({
+            startY: y + 3,
+            head: [['Kaam (Implement)', 'Kitni Baar', 'Kul Time', 'Kul Rashi']],
+            body: Object.entries(k.workBreakdown).map(([wt, info]) => [wt, `${info.count} baar`, `${info.minutes} Min`, fmtRs(info.amount)]),
+            theme: 'striped',
+            headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 9 },
+            bodyStyles: { fontSize: 9 },
+            margin: { left: 14, right: 14 }
+          });
+
+          // Detailed History
+          y = doc.lastAutoTable.finalY + 8;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.setTextColor(27, 94, 32);
+          doc.text('Tarikh-war Hisab (All Entries)', 14, y);
+
+          doc.autoTable({
+            startY: y + 3,
+            head: [['Date', 'Kaam', 'Time', 'Rate/Hr', 'Total', 'Mila', 'Bakaya']],
+            body: k.entries.map((e) => [e.date, e.workType, `${e.totalMinutes} Min`, fmtRs(e.rate), fmtRs(e.totalAmount), fmtRs(e.paidAmount), fmtRs(e.bakaya)]),
+            theme: 'grid',
+            headStyles: { fillColor: [27, 94, 32], textColor: 255, fontSize: 8.5 },
+            bodyStyles: { fontSize: 8.5 },
+            margin: { left: 14, right: 14 }
+          });
+
+          // Footer
+          const pages = doc.internal.getNumberOfPages();
+          for (let i = 1; i <= pages; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text('Powered by TRACTOR BOOK  |  Digital Tractor Hisab-Kitab', 105, 290, { align: 'center' });
+          }
+
+          const fileName = `TractorBook_${k.name.replace(/[^a-zA-Z0-9]/g, '_')}_Hisab.pdf`;
+          if (action === 'share') {
+            try {
+              const blob = doc.output('blob');
+              const file = new File([blob], fileName, { type: 'application/pdf' });
+              if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                  files: [file],
+                  title: `Tractor Book - ${k.name}`,
+                  text: `${k.name} ka Tractor Book Hisab (Bakaya: ${fmtRs(k.totalBakaya)})`
+                });
+                window.showToast('✅ PDF share ho gaya!');
+                return;
+              }
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+            doc.save(fileName);
+            window.showToast('📄 PDF download ho gaya! WhatsApp par attach karke bhejein.');
+          } else {
+            doc.save(fileName);
+            window.showToast('📄 PDF download ho gaya!');
+          }
+        } catch (err) {
+          console.error(err);
+          window.showToast('⚠️ PDF banane me dikkat aayi');
+        }
+      };
+
+      // -------------------- JSON Backup & Demo Data --------------------
+      window.downloadJsonBackup = function () {
+        const blob = new Blob([JSON.stringify({ entries, settings: ownerSettings, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TractorBook_Backup_${getTodayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        window.showToast('✅ Backup file download ho gayi!');
+      };
+
+      window.restoreJsonBackup = function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.entries)) entries = parsed.entries;
+            if (parsed.settings) ownerSettings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings);
+            persistAll(true);
+            applySettingsToUI();
+            renderAll();
+            window.showToast('✅ Backup restore ho gaya!');
+          } catch (err) {
+            window.showToast('⚠️ Galat backup file hai');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      window.loadDemoData = function () {
+        entries = DEMO_ENTRIES.slice();
+        persistAll(true);
+        renderAll();
+        window.showToast('🧪 Demo data load ho gaya!');
+      };
+
+      // -------------------- Auth Modal UI Handlers --------------------
+      window.openAuthModal = function () {
+        document.getElementById('authModal').classList.remove('hidden');
+      };
+
+      window.closeAuthModal = function () {
+        document.getElementById('authModal').classList.add('hidden');
+      };
+
+      window.switchAuthMode = function (mode) {
+        const isPhone = mode === 'phone';
+        document.getElementById('phoneAuthForm').classList.toggle('hidden', !isPhone);
+        document.getElementById('emailAuthFormBox').classList.toggle('hidden', isPhone);
+        document.getElementById('authTabPhone').className = isPhone ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-forest-700 shadow-xs' : 'py-2 rounded-lg text-xs font-bold text-slate-600';
+        document.getElementById('authTabEmail').className = !isPhone ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-forest-700 shadow-xs' : 'py-2 rounded-lg text-xs font-bold text-slate-600';
+      };
+
+      window.handlePhonePinLogin = function (e) {
+        e.preventDefault();
+        const phone = document.getElementById('authPhoneInput').value.trim();
+        const pin = document.getElementById('authPinInput').value.trim();
+        if (window.TractorBookCloud && window.TractorBookCloud.loginPhonePin) {
+          window.TractorBookCloud.loginPhonePin(phone, pin);
+        } else {
+          window.showToast('⚠️ Cloud sync abhi offline hai (Local data safe hai)');
+        }
+      };
+
+      window.handleEmailLogin = function (e) {
+        e.preventDefault();
+        const email = document.getElementById('authEmailInput').value.trim();
+        const pass = document.getElementById('authPassInput').value;
+        if (window.TractorBookCloud && window.TractorBookCloud.loginEmail) {
+          window.TractorBookCloud.loginEmail(email, pass);
+        } else {
+          window.showToast('⚠️ Cloud sync abhi offline hai');
+        }
+      };
+
+      window.handleGoogleLogin = function () {
+        if (window.TractorBookCloud && window.TractorBookCloud.loginGoogle) {
+          window.TractorBookCloud.loginGoogle();
+        } else {
+          window.showToast('⚠️ Cloud sync abhi offline hai');
+        }
+      };
+
+      window.triggerManualCloudSync = function () {
+        if (window.TractorBookCloud && window.TractorBookCloud.pushData) {
+          window.TractorBookCloud.pushData({ entries, settings: ownerSettings }, true);
+        }
+      };
+
+      window.handleCloudLogout = function () {
+        if (window.TractorBookCloud && window.TractorBookCloud.logout) {
+          window.TractorBookCloud.logout();
+        }
+      };
+
+      // -------------------- Rendering Dashboard & Hisab --------------------
+      window.setHisabFilter = function (f) {
+        currentHisabFilter = f;
+        document.querySelectorAll('.hisab-filter-chip').forEach((btn) => {
+          const active = btn.dataset.hfilter === f;
+          btn.className = active
+            ? 'hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-forest-700 text-white'
+            : 'hisab-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-600 border border-slate-200';
+        });
+        renderHisabList();
+      };
+
+      function buildEntryCardHtml(e) {
+        const isPending = (e.bakaya || 0) > 0;
+        const badge = isPending
+          ? `<span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[11px] font-extrabold">Bakaya: ${formatINR(e.bakaya)}</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">✓ Poora Hua</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-extrabold text-charcoal truncate">${escapeHtml(e.customerName)}</h3>
+                <p class="text-[11px] text-slate-500 truncate">${e.village ? '📍 ' + escapeHtml(e.village) + ' • ' : ''}📅 ${escapeHtml(e.date)} • <strong class="text-forest-800">${escapeHtml(e.workType)}</strong></p>
+              </div>
+              ${badge}
+            </div>
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2 text-center text-xs">
+              <div><p class="text-[10px] text-slate-400 font-semibold">Time</p><p class="font-extrabold">${e.totalMinutes} Min</p></div>
+              <div class="border-x border-slate-200"><p class="text-[10px] text-slate-400 font-semibold">Total Bill</p><p class="font-extrabold">${formatINR(e.totalAmount)}</p></div>
+              <div><p class="text-[10px] text-slate-400 font-semibold">Mila</p><p class="font-extrabold text-forest-700">${formatINR(e.paidAmount)}</p></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100">
+              <div class="flex gap-1.5">
+                ${isPending ? `<button onclick="openJamaModal('${e.id}')" class="bg-forest-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold">+ Jama</button>` : ''}
+                ${isPending ? `<button onclick="openQrModal('QR: ${escapeHtml(e.customerName)}', '${escapeHtml(e.workType)} • Bakaya ${formatINR(e.bakaya)}', ${e.bakaya}, 'TractorBook')" class="bg-charcoal text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold">📱 QR</button>` : ''}
+                <button onclick="shareEntryWhatsApp('${e.id}')" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold">💬 WA</button>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="openEditEntryModal('${e.id}')" class="bg-slate-100 text-slate-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">✏️</button>
+                <button onclick="openDeleteEntry('${e.id}')" class="bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      window.renderHisabList = function () {
+        const box = document.getElementById('hisabEntriesList');
+        const q = (document.getElementById('hisabSearchInput').value || '').toLowerCase().trim();
+        const filtered = entries.filter((e) => {
+          const match = (e.customerName || '').toLowerCase().includes(q) || (e.village || '').toLowerCase().includes(q) || (e.workType || '').toLowerCase().includes(q);
+          if (!match) return false;
+          if (currentHisabFilter === 'bakaya') return (e.bakaya || 0) > 0;
+          if (currentHisabFilter === 'paid') return (e.bakaya || 0) === 0;
+          if (currentHisabFilter === 'online') return (e.onlinePaid || 0) > 0;
+          if (currentHisabFilter === 'offline') return (e.offlinePaid || 0) > 0;
+          return true;
+        });
+
+        box.innerHTML = filtered.length
+          ? filtered.map(buildEntryCardHtml).join('')
+          : '<div class="bg-white rounded-2xl p-8 text-center border border-slate-200"><p class="text-3xl mb-2">📋</p><p class="text-sm font-bold text-slate-700">Koi hisab nahi mila</p></div>';
+      };
+
+      function renderAll() {
+        let totalKamai = 0, totalBakaya = 0, onlineMila = 0, offlineMila = 0, totalMins = 0;
+        entries.forEach((e) => {
+          totalKamai += Number(e.totalAmount) || 0;
+          totalBakaya += Number(e.bakaya) || 0;
+          onlineMila += Number(e.onlinePaid) || 0;
+          offlineMila += Number(e.offlinePaid) || 0;
+          totalMins += Number(e.totalMinutes) || 0;
+        });
+
+        document.getElementById('statTotalKamai').textContent = formatINR(totalKamai);
+        document.getElementById('statTotalBakaya').textContent = formatINR(totalBakaya);
+        document.getElementById('statOnlineMila').textContent = formatINR(onlineMila);
+        document.getElementById('statOfflineMila').textContent = formatINR(offlineMila);
+        document.getElementById('statTotalTime').textContent = formatDuration(totalMins);
+
+        const recentBox = document.getElementById('homeRecentList');
+        recentBox.innerHTML = entries.length
+          ? entries.slice(0, 3).map(buildEntryCardHtml).join('')
+          : '<div class="bg-white rounded-2xl p-6 text-center border border-slate-200 text-xs text-slate-500">Abhi koi hisab nahi hai. "+ Naya Hisab" par tap karein.</div>';
+
+        renderHisabList();
+        renderKisanList();
+        if (activeKisanKey) renderKisanDetail();
+        if (currentTab === 'qr') renderQuickQr();
+      }
+
+      // -------------------- Immediate Boot --------------------
+      applySettingsToUI();
+      renderAll();
+      if (timerState.running) {
+        timerInterval = setInterval(window.updateTimerDisplay, 500);
+      }
+      window.updateTimerDisplay();
+    })();
+  </script>
+
+  <!-- ==================== ASYNC FIREBASE CLOUD SYNC MODULE (NON-BLOCKING) ==================== -->
+  <script type="module">
+    try {
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'tractor-book-app';
+      const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+      if (firebaseConfig && firebaseConfig.apiKey) {
+        const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+        const {
+          getAuth,
+          onAuthStateChanged,
+          signInWithEmailAndPassword,
+          createUserWithEmailAndPassword,
+          GoogleAuthProvider,
+          signInWithPopup,
+          signOut
+        } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+        const { getFirestore, doc, getDoc, setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let currentUser = null;
+
+        async function pullUserData(uid) {
+          try {
+            const ref = doc(db, 'artifacts', appId, 'users', uid, 'tractor_book_data', 'main');
+            const snap = await getDoc(ref);
+            if (snap.exists()) {
+              window.TractorBookApp.applyCloudData(snap.data());
+              window.showToast('☁️ Cloud se saara data sync ho gaya!');
+            } else {
+              await pushUserData(window.TractorBookApp.getData(), false);
+            }
+          } catch (err) {
+            console.warn('Cloud pull skipped:', err.message);
+          }
+        }
+
+        async function pushUserData(data, showFeedback) {
+          if (!currentUser) return;
+          try {
+            const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tractor_book_data', 'main');
+            await setDoc(ref, { entries: data.entries, settings: data.settings, updatedAt: Date.now() });
+            if (showFeedback) window.showToast('☁️ Cloud backup save ho gaya!');
+          } catch (err) {
+            if (showFeedback) window.showToast('⚠️ Cloud sync nahi ho paya');
+          }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+          currentUser = user && !user.isAnonymous ? user : null;
+          if (currentUser) {
+            const label = currentUser.email && currentUser.email.endsWith('@tractorbook.app')
+              ? '📱 ' + currentUser.email.replace('@tractorbook.app', '').replace(/^p/, '')
+              : (currentUser.email || 'Synced User');
+            window.TractorBookApp.updateSyncUI(label);
+            await pullUserData(currentUser.uid);
+          } else {
+            window.TractorBookApp.updateSyncUI(null);
+          }
+        });
+
+        window.TractorBookCloud = {
+          pushData: pushUserData,
+          loginPhonePin: async (phone, pin) => {
+            const email = `p${phone}@tractorbook.app`;
+            const pass = `tbpin_${pin}`;
+            try {
+              await signInWithEmailAndPassword(auth, email, pass);
+              window.closeAuthModal();
+              window.showToast('✅ Login safal raha!');
+            } catch (err) {
+              try {
+                await createUserWithEmailAndPassword(auth, email, pass);
+                window.closeAuthModal();
+                window.showToast('✅ Naya account ban gaya aur sync shuru!');
+              } catch (err2) {
+                window.showToast('⚠️ Galat PIN ya network error');
+              }
+            }
+          },
+          loginEmail: async (email, pass) => {
+            try {
+              await signInWithEmailAndPassword(auth, email, pass);
+              window.closeAuthModal();
+              window.showToast('✅ Email login safal!');
+            } catch (err) {
+              try {
+                await createUserWithEmailAndPassword(auth, email, pass);
+                window.closeAuthModal();
+                window.showToast('✅ Naya email account ban gaya!');
+              } catch (err2) {
+                window.showToast('⚠️ Email/Password galat hai');
+              }
+            }
+          },
+          loginGoogle: async () => {
+            try {
+              const provider = new GoogleAuthProvider();
+              await signInWithPopup(auth, provider);
+              window.closeAuthModal();
+              window.showToast('✅ Google login safal!');
+            } catch (err) {
+              window.showToast('⚠️ Google login popup block hua, Email/Mobile use karein');
+            }
+          },
+          logout: async () => {
+            await signOut(auth);
+            window.closeAuthModal();
+            window.showToast('🚪 Logout ho gaya');
+          }
+        };
+      }
+    } catch (err) {
+      console.warn('Firebase offline fallback active:', err);
+    }
+  </script>
+</body>
+</html>
